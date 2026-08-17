@@ -156,8 +156,12 @@ export async function* translate(payloads: AsyncIterable<string>): AsyncGenerato
           toolBlocks.set(call.index, block)
           yield { type: 'block-start', index: block.index, blockType: 'tool-call' }
         }
-        if (call.id !== undefined) block.callId = call.id
-        if (call.function?.name !== undefined) block.name = call.function.name
+        // Providers stream the id and name on the first delta of a tool call and
+        // may repeat them as empty strings on later argument fragments; only the
+        // first non-empty value is authoritative so a later empty string cannot
+        // clobber the assembled call identity.
+        if (call.id && block.callId === undefined) block.callId = call.id
+        if (call.function?.name && block.name === undefined) block.name = call.function.name
         const fragment = call.function?.arguments ?? ''
         block.text += fragment
         yield {
